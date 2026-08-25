@@ -1,0 +1,79 @@
+id: fmv_stiction
+name: Fuel metering valve stiction
+strand: continuous
+analytic: continuous_spectral
+owner: EHM controls team
+description: >
+  Static friction in the fuel metering valve stops it settling on the commanded position, so the
+  fuel control loop hunts and sets up a low-frequency limit cycle that N1 follows. The oscillation
+  averages out of stabilised snapshots entirely, so this failure mode is only visible in the 1 Hz
+  continuous strand. Detection rests on how much of the tracking error sits in a narrow band and
+  on whether N1 moves coherently with it, which separates valve stiction from broadband control
+  noise or turbulence.
+
+parameters:
+  - engine_id
+  - flight
+  - time_s
+  - n1_cmd_pct
+  - n1_pct
+  - fuel_flow_cmd_pph
+  - fuel_flow_pph
+
+symptoms:
+  - name: fuel_flow_limit_cycle
+    feature: fuel_osc_amplitude_pph
+    direction: increase
+    onset: 8.0
+    saturation: 35.0
+    units: pph
+    persistence: 1
+    weight: 1.2
+    required: true
+    description: Sustained oscillation of fuel flow about the commanded value.
+
+  - name: spectral_concentration
+    feature: spectral_concentration
+    direction: increase
+    onset: 0.75
+    saturation: 0.95
+    units: fraction of tracking-error power
+    persistence: 1
+    weight: 1.0
+    description: Tracking error is concentrated in a narrow band rather than broadband.
+
+  - name: n1_follows_fuel
+    feature: n1_osc_amplitude_pct
+    direction: increase
+    onset: 0.05
+    saturation: 0.30
+    units: '%'
+    persistence: 1
+    weight: 0.8
+    description: The oscillation propagates into shaft speed, so it is real engine motion.
+
+  - name: fuel_n1_coherence
+    feature: fuel_n1_coherence
+    direction: increase
+    onset: 0.50
+    saturation: 0.95
+    units: coherence
+    persistence: 1
+    weight: 0.6
+    description: Fuel flow and N1 oscillate together at the dominant frequency.
+
+acceptance:
+  min_detection_rate: 0.9
+  max_false_alarm_rate: 0.05
+  # Continuous recordings cover a handful of flights, so warning time is measured in flights left
+  # in the record rather than in the tens of flights a snapshot trend can give.
+  min_median_lead_time: 2.0
+
+diagnosis:
+  confidence_threshold: 0.35
+  min_symptoms: 3
+  severity_feature: fuel_osc_amplitude_pph
+  severity_scale: 40.0
+  recommendation: >
+    Confirm on the next flight, then functional-check the fuel metering unit before the oscillation
+    starts to consume actuator life.
