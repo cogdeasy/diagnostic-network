@@ -40,7 +40,7 @@ def create_app(spec_dir: str | Path = "specs") -> FastAPI:
         """An unfinished spec in the editor is a 400, not a server error."""
         try:
             return spec_from_yaml(text)
-        except (SpecError, yaml.YAMLError, ValueError) as exc:
+        except (SpecError, yaml.YAMLError, ValueError, TypeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     def _call(work: Callable[[], dict[str, Any]]) -> dict[str, Any]:

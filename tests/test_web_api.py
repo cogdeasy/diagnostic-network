@@ -75,6 +75,15 @@ def test_an_unfinished_spec_is_a_client_error(client):
     assert client.post("/api/run", json={"yaml": "symptoms: ["}).status_code == 400
     assert client.post("/api/run", json={"yaml": "id: x"}).status_code == 400
 
+    # Mid-edit states that parse as YAML but do not fit the spec's shape: a symptom missing its
+    # bounds, a key that is not a spec field, and a block left empty.
+    yaml_text = spec_yaml("hpt_efficiency_loss")
+    half_typed = yaml_text.replace("    onset: 4.0", "    onst: 4.0")
+    assert half_typed != yaml_text
+    assert client.post("/api/run", json={"yaml": half_typed}).status_code == 400
+    empty_symptoms = yaml_text[: yaml_text.index("symptoms:")] + "symptoms:\n"
+    assert client.post("/api/run", json={"yaml": empty_symptoms}).status_code == 400
+
 
 def test_a_spec_naming_something_that_does_not_exist_is_a_client_error(client):
     """Bad analytic and feature names fail only once the pipeline runs; still the engineer's."""
