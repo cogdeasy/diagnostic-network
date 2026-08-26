@@ -15,7 +15,12 @@ from .spec import FailureModeSpec, SymptomSpec
 
 
 def membership(values: pd.Series | np.ndarray, symptom: SymptomSpec) -> np.ndarray:
-    """Grade ``values`` between the symptom's onset (0) and saturation (1)."""
+    """Grade ``values`` so that 0 is no evidence and 1 is saturated evidence.
+
+    Grading runs from onset to saturation, whichever way round they are written: a falling symptom
+    is naturally authored with onset above saturation, but ``direction: decrease`` with the two the
+    other way round means the same thing, so the grading is inverted rather than read backwards.
+    """
     x = np.asarray(values, dtype=float)
     if symptom.direction == "absolute":
         x = np.abs(x)

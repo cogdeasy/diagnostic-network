@@ -37,6 +37,16 @@ def test_membership_grades_between_onset_and_saturation():
     assert list(graded) == [0.0, 0.0, 0.5, 1.0, 1.0]
 
 
+@pytest.mark.parametrize(("onset", "saturation"), [(8.0, 4.0), (4.0, 8.0)])
+def test_a_falling_symptom_grades_the_same_whichever_way_it_is_written(onset, saturation):
+    """`decrease` means severity rises as the feature falls, however the bounds are ordered."""
+    symptom = _spec(
+        symptoms=[SYMPTOM | {"direction": "decrease", "onset": onset, "saturation": saturation}]
+    ).symptoms[0]
+    graded = membership(pd.Series([99.0, 8.0, 6.0, 4.0, 0.0]), symptom)
+    assert list(graded) == [0.0, 0.0, 0.5, 1.0, 1.0]
+
+
 def test_symptom_requires_persistence_before_it_counts():
     features = pd.DataFrame(
         {"engine_id": "E1", "flight": range(5), "degt_level": [0.0, 6.0, 0.0, 6.0, 6.0]}
