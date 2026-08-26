@@ -4,9 +4,13 @@
     dnet run --spec specs/hpt_efficiency_loss.yaml
     dnet validate --spec specs/fmv_stiction.yaml
     dnet report --out reports
+    dnet legacy-verify --legacy-spec specs/legacy/ehm_fleet_alerting.yaml \
+        --fleet data/fleet.dat --flights data/flights.dat \
+        --listing ehm.lis --run-date 960209
 
 ``validate`` exits non-zero when the acceptance criteria in the spec are not met, so it can be the
-gate in CI that decides whether an analytic is ready for engineering review.
+gate in CI that decides whether an analytic is ready for engineering review. ``legacy-verify``
+exits non-zero when a migrated analytic disagrees with the system it replaces.
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from pathlib import Path
 import pandas as pd
 
 from .data import ContinuousConfig, FleetConfig, generate_continuous, generate_fleet
+from .legacy import LegacySpec, compare, evaluate_fleet, read_fleet, read_flights, read_listing
 from .pipeline import DiagnosticNetwork
 from .report import write_report
 from .spec import FailureModeSpec, load_specs
@@ -99,6 +104,30 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_legacy_verify(args: argparse.Namespace) -> int:
+    """Score a migrated analytic against the incumbent system's own output on the same data."""
+    spec = LegacySpec.load(args.legacy_spec)
+    fleet = read_fleet(args.fleet)
+    reports = read_flights(args.flights, fleet)
+    evaluated = evaluate_fleet(fleet, spec, args.run_date)
+
+    print(f"{spec.id}: {len(fleet)} engines, {reports} flight reports, run date {args.run_date}")
+    if args.out:
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        evaluated.drop(columns=["rules_fired"]).to_csv(out / f"{spec.id}_sweep.csv", index=False)
+
+    if not args.listing:
+        print(evaluated[["esn", "egtm", "rate", "alert", "reason"]].to_string(index=False))
+        return 0
+
+    report = compare(evaluated, read_listing(args.listing))
+    print(report.summary())
+    if not report.differences.empty:
+        print(report.differences.to_string(index=False))
+    return 0 if report.equivalent else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dnet", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -127,6 +156,18 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(p_report)
     p_report.add_argument("--out", default="reports", help="output directory")
     p_report.set_defaults(func=cmd_report)
+
+    p_legacy = sub.add_parser(
+        "legacy-verify",
+        help="check a migrated analytic against the incumbent system's printed output",
+    )
+    p_legacy.add_argument("--legacy-spec", required=True, help="migrated specification")
+    p_legacy.add_argument("--fleet", required=True, help="fleet master card-image file")
+    p_legacy.add_argument("--flights", required=True, help="flight report card-image file")
+    p_legacy.add_argument("--listing", help="incumbent listing to compare against")
+    p_legacy.add_argument("--run-date", required=True, help="YYMMDD run date of the sweep")
+    p_legacy.add_argument("--out", help="directory to write the migrated sweep to")
+    p_legacy.set_defaults(func=cmd_legacy_verify)
 
     return parser
 

@@ -113,6 +113,40 @@ def _vibration_orders(data: pd.DataFrame, network: DiagnosticNetwork) -> pd.Data
   detection rate, false alarm rate, and how much warning arrives before the fault becomes
   actionable.
 
+## Migrating an incumbent analytic
+
+Most Diagnostic Network work is not greenfield: the analytic already exists, in a legacy system
+whose behaviour engineers trust and whose output they have been reading for years. `src/dnet/legacy`
+covers that case on a worked example — the fleet alert sweep of EHM/MRO release 4.2C, a K&R C
+program with fixed-width card-image data and scaled integer arithmetic.
+
+```
+legacy C sources          fleet.dat / flights.dat        the incumbent's own listing
+  (the reference)              (the same data)             (the incumbent's answer)
+        |                            |                              |
+        v                            v                              |
+  specs/legacy/ehm_fleet_alerting.yaml  ->  dnet legacy-verify  <----+
+   limits and rules, reviewable            engine-by-engine diff, exit 1 on disagreement
+```
+
+The migrated analytic is a spec, not a rewrite: `specs/legacy/ehm_fleet_alerting.yaml` states the
+limits, the ordered alert rules and the reason codes, and `rules.py` executes them in the
+incumbent's own integer arithmetic. The claim is checked rather than asserted:
+
+```bash
+dnet legacy-verify --legacy-spec specs/legacy/ehm_fleet_alerting.yaml \
+  --fleet tests/fixtures/legacy/fleet.dat --flights tests/fixtures/legacy/flights.dat \
+  --listing tests/fixtures/legacy/ehm_960209.lis --run-date 960209
+# ehm_fleet_alerting: 48 engines, 342 flight reports, run date 960209
+# EQUIVALENT: 48/48 engines agree with the incumbent listing
+```
+
+Seven fields per engine are compared — report count, EGT margin, deterioration rate, peak
+vibration, cycles remaining, alert level and reason code — against listings the C program printed
+itself, at two run dates. Known defects of the incumbent are reproduced, not silently corrected
+(see `dates.py`); fixing one is an engineering decision, and the harness is what makes the decision
+visible, because the fix shows up as a listed disagreement rather than a silent behaviour change.
+
 ## Review and release
 
 `dnet validate` is the CI gate: an analytic that stops meeting the acceptance criteria in its own
