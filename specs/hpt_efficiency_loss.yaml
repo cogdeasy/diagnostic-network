@@ -1,0 +1,105 @@
+id: hpt_efficiency_loss
+name: HP turbine efficiency loss
+strand: snapshot
+analytic: snapshot_performance
+owner: EHM performance team
+description: >
+  Progressive loss of HP turbine efficiency, typically from blade tip clearance opening up or
+  nozzle guide vane distress. Work is redistributed so the engine must run hotter and burn more
+  fuel for the same thrust, and the HP spool speeds up slightly. Evidence is a coordinated,
+  sustained drift in the cruise gas-path residuals rather than any single step change, which is
+  why levels, trends and the EGT-to-fuel-flow relationship are all graded before a diagnosis is
+  declared.
+
+parameters:
+  - engine_id
+  - flight
+  - phase
+  - altitude_ft
+  - mach
+  - tat_c
+  - n1_pct
+  - n2_pct
+  - egt_c
+  - fuel_flow_pph
+  - t30_c
+  - p30_psia
+
+symptoms:
+  - name: egt_margin_erosion
+    feature: degt_level
+    direction: increase
+    onset: 4.0
+    saturation: 18.0
+    units: degC
+    persistence: 3
+    weight: 1.2
+    required: true
+    description: Cruise EGT sits above the engine's own entry-into-service behaviour.
+
+  - name: fuel_flow_increase
+    feature: dff_level
+    direction: increase
+    onset: 2.0
+    saturation: 9.0
+    units: pph
+    persistence: 3
+    weight: 1.0
+    description: Burn has risen with EGT, confirming a real efficiency loss.
+
+  - name: egt_deterioration_rate
+    feature: degt_trend_per_100
+    direction: increase
+    onset: 6.0
+    saturation: 30.0
+    units: degC/100 flights
+    persistence: 2
+    weight: 0.8
+    description: EGT is still rising, distinguishing an active fault from a settled offset.
+
+  - name: hp_spool_shift
+    feature: dn2_level
+    direction: increase
+    onset: 0.10
+    saturation: 0.45
+    units: '%'
+    persistence: 3
+    weight: 0.6
+    description: HP spool runs faster as turbine work is redistributed.
+
+  - name: hp_compressor_exit_temperature_rise
+    feature: dt30_level
+    direction: increase
+    onset: 2.0
+    saturation: 10.0
+    units: degC
+    persistence: 3
+    weight: 0.6
+    required: true
+    description: >
+      Core temperature rise corroborating the gas-path shift. Required because a turbine efficiency
+      loss cannot raise EGT without also raising compressor exit temperature; demanding it keeps a
+      drifting EGT thermocouple from ever reaching a diagnosis on its own.
+
+exonerations:
+  - name: egt_sensor_drift
+    feature: degt_dff_decoupling
+    direction: increase
+    threshold: 15.0
+    description: >
+      EGT has moved without the matching change in fuel flow that a genuine efficiency loss
+      produces, which points at the thermocouple rather than the turbine.
+
+acceptance:
+  min_detection_rate: 0.9
+  max_false_alarm_rate: 0.05
+  min_median_lead_time: 5.0
+
+diagnosis:
+  confidence_threshold: 0.35
+  min_symptoms: 3
+  severity_feature: degt_level
+  severity_scale: 20.0
+  recommendation: >
+    Trend for confirmation over the next 5 flights, then schedule a borescope of the HP turbine at
+    the next available line opportunity.

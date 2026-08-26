@@ -1,0 +1,136 @@
+# Fleet alert sweep, migrated from EHM/MRO release 4.2C.
+#
+# Every limit below was read out of include/ehm.h and every rule out of the alert block of
+# src/ehmcalc.c (clcone). The C sources remain the reference: this file is the reviewable
+# statement of what the analytic does, and tests/test_legacy_equivalence.py proves the Python
+# implementation reproduces the incumbent listing engine for engine.
+
+id: ehm_fleet_alerting
+name: Fleet alert sweep
+owner: Powerplant Systems Group
+source:
+  system: EHM/MRO release 4.2C
+  files:
+    - src/ehmcalc.c        # clcone(): trend calculation and alert rules
+    - include/ehm.h        # trend limits, maintenance manual 72-00-00
+description: >
+  Trends EGT margin against cycles since new for each engine, then raises a watch, action or
+  aircraft-on-ground alert from margin level, deterioration rate, vibration, oil pressure,
+  life limited part cycles and shop visit due date.
+
+trend:
+  # Least squares fit of margin against cycles since new. Cycles are scaled to hundreds so the
+  # sum of squares cannot overflow a 32 bit long; the result is inverted so that a deteriorating
+  # engine reads positive, in tenths of a degree C per 1000 cycles.
+  min_points_for_rate: 3
+  cycle_scale: 100
+  rate_scale: 100
+  # Cycles remaining until the margin reaches the red line at the current rate.
+  redline_margin_c: 15
+  no_rate_cycles_remaining: 999999
+
+limits:
+  egtm_action_c: 15            # EGTMLO
+  egtm_watch_c: 30             # EGTMWN
+  rate_watch_c_per_1000: 25    # RATLIM, tenths
+  vibration_watch: 35          # VIBWRN, units * 10
+  vibration_action: 50         # VIBACT, units * 10
+  oil_pressure_min_psi: 25     # OILPLO
+  oil_low_reports: 2           # exceedances before the oil reason is raised
+  llp_limit_cycles: 20000      # LLPLIM
+  due_window_days: 90          # DUEWIN
+
+# Reason bits, printed in this order by aretxt().
+reasons: [M, R, V, O, L, D]
+
+# Alert levels, lowest first. "assign" writes the level, "raise" only lifts it.
+levels: [NONE, WTCH, ACT, AOG]
+
+rules:
+  - name: egt_margin_exhausted
+    quantity: egtm
+    op: le
+    limit: egtm_action_c
+    needs_reports: true
+    reason: M
+    level: ACT
+    escalation: assign
+
+  - name: egt_margin_low
+    else_of: egt_margin_exhausted
+    quantity: egtm
+    op: le
+    limit: egtm_watch_c
+    needs_reports: true
+    reason: M
+    level: WTCH
+    escalation: raise
+
+  - name: deterioration_rate_high
+    quantity: rate
+    op: ge
+    limit: rate_watch_c_per_1000
+    needs_reports: true
+    reason: R
+    level: WTCH
+    escalation: raise
+
+  - name: vibration_exceedance
+    quantity: vibration_max
+    op: ge
+    limit: vibration_action
+    needs_reports: true
+    reason: V
+    level: ACT
+    escalation: assign
+
+  - name: vibration_elevated
+    else_of: vibration_exceedance
+    quantity: vibration_max
+    op: ge
+    limit: vibration_watch
+    needs_reports: true
+    reason: V
+    level: WTCH
+    escalation: raise
+
+  - name: oil_pressure_low
+    quantity: oil_low_reports
+    op: ge
+    limit: oil_low_reports
+    needs_reports: true
+    reason: O
+    level: WTCH
+    escalation: raise
+
+  - name: life_limited_part
+    quantity: cycles_since_new
+    op: ge
+    limit: llp_limit_cycles
+    reason: L
+    level: ACT
+    escalation: assign
+
+  - name: shop_visit_due
+    quantity: days_to_shop_visit
+    op: le
+    limit: due_window_days
+    needs_due_date: true
+    reason: D
+    level: WTCH
+    escalation: raise
+
+  - name: shop_visit_overdue
+    quantity: days_to_shop_visit
+    op: lt
+    limit: 0
+    needs_due_date: true
+    level: ACT
+    escalation: assign
+
+  - name: unserviceable
+    quantity: status
+    op: eq
+    limit: U
+    level: AOG
+    escalation: assign

@@ -1,0 +1,5 @@
+"""Web review console for Diagnostic Networks."""
+
+from .app import create_app
+
+__all__ = ["create_app"]

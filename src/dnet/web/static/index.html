@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic Network studio</title>
+<link rel="stylesheet" href="/static/styles.css">
+<script src="/static/chart.umd.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="mark"></span>
+    <div>
+      <h1>Diagnostic Network studio</h1>
+      <p>Author a failure-mode specification against historical flight data, and validate it</p>
+    </div>
+  </div>
+  <div class="controls">
+    <label>Failure mode
+      <select id="spec-select"></select>
+    </label>
+    <label>Historical data
+      <select id="dataset">
+        <option value="7">fleet sample A (seed 7)</option>
+        <option value="21">fleet sample B (seed 21)</option>
+        <option value="99">fleet sample C (seed 99)</option>
+      </select>
+    </label>
+    <button id="run" class="primary">Run against data</button>
+  </div>
+</header>
+
+<main>
+  <section class="pane pane-spec">
+    <div class="pane-head">
+      <h2>Specification</h2>
+      <div class="pane-actions">
+        <button id="reset-spec" class="ghost" title="Reload the spec from disk">Reset</button>
+        <button id="toggle-yaml" class="ghost">YAML</button>
+      </div>
+    </div>
+    <p class="hint" id="spec-description"></p>
+    <div class="tunables" id="tunables"></div>
+    <div class="gates-edit" id="gates-edit"></div>
+    <textarea id="yaml" spellcheck="false" hidden></textarea>
+    <p class="error" id="spec-error"></p>
+  </section>
+
+  <section class="pane pane-results">
+    <div class="gate" id="gate">
+      <div class="gate-status" id="gate-status">Not run</div>
+      <div class="gate-detail" id="gate-detail">Run the specification against historical flights to
+        score it.</div>
+    </div>
+
+    <div class="metrics" id="metrics"></div>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="author">Thresholds vs data</button>
+      <button class="tab" data-tab="engine">Stage-by-stage</button>
+      <button class="tab" data-tab="fleet">Fleet outcome</button>
+      <button class="tab" data-tab="history">Iterations</button>
+    </nav>
+
+    <div class="tab-panel active" id="tab-author">
+      <p class="hint">Each histogram is every engine-flight in the archive, split by what actually
+        happened. Blue lines are this spec's onset and saturation for that symptom: authoring the
+        analytic is placing them in the gap.</p>
+      <div id="distributions" class="dist-grid"></div>
+    </div>
+
+    <div class="tab-panel" id="tab-engine">
+      <div class="engine-picker">
+        <label>Engine <select id="engine-select"></select></label>
+        <div id="engine-verdict"></div>
+      </div>
+      <div id="engine-detail" hidden>
+        <div class="stage-grid">
+          <div class="chart-card"><h4>1 &middot; Parameters (as recorded)</h4>
+            <canvas id="chart-parameters" height="150"></canvas>
+            <p class="caption" id="caption-parameters"></p></div>
+          <div class="chart-card"><h4>2 &middot; Residuals (measured &minus; model)</h4>
+            <canvas id="chart-residuals" height="150"></canvas>
+            <p class="caption" id="caption-residuals"></p></div>
+          <div class="chart-card"><h4>3 &middot; Features</h4>
+            <canvas id="chart-features" height="150"></canvas>
+            <p class="caption">Windowed levels, trends and cross-parameter consistency.</p></div>
+          <div class="chart-card"><h4>4 &middot; Symptoms (graded 0&ndash;1)</h4>
+            <canvas id="chart-symptoms" height="150"></canvas>
+            <p class="caption">Graded between onset and saturation, then held for the
+              persistence window.</p></div>
+          <div class="chart-card wide"><h4>5 &middot; Diagnosis</h4>
+            <canvas id="chart-diagnosis" height="110"></canvas>
+            <p class="evidence" id="engine-evidence"></p>
+            <p class="recommendation" id="engine-recommendation"></p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-fleet">
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3 id="fleet-chart-title">Evidence by engine</h3>
+          <div class="legend">
+            <span class="key faulted"></span>faulted
+            <span class="key sensor"></span>sensor fault
+            <span class="key healthy"></span>healthy
+            <span class="key alert"></span>first alert
+          </div>
+        </div>
+        <canvas id="fleet-chart" height="110"></canvas>
+      </div>
+      <div class="table-wrap">
+        <table id="engine-table">
+          <thead><tr>
+            <th>engine</th><th>truth</th><th>onset</th><th>actionable</th>
+            <th>first alert</th><th>lead time</th><th>peak conf.</th><th>outcome</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-history">
+      <p class="hint">Every run of this session. This is the record of how the analytic was
+        arrived at &mdash; the audit trail an approval needs.</p>
+      <div class="table-wrap">
+        <table id="history-table">
+          <thead><tr><th>#</th><th>time</th><th>data</th><th>detection</th><th>false alarms</th>
+            <th>lead time</th><th>gate</th><th>change</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="chart-card"><h4>Detection vs false alarms across iterations</h4>
+        <canvas id="history-chart" height="90"></canvas></div>
+    </div>
+  </section>
+</main>
+
+<div class="running" id="running" hidden><div class="spinner"></div><span>Running…</span></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
