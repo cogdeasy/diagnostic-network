@@ -76,6 +76,20 @@ def test_an_unfinished_spec_is_a_client_error(client):
     assert client.post("/api/run", json={"yaml": "id: x"}).status_code == 400
 
 
+def test_a_spec_naming_something_that_does_not_exist_is_a_client_error(client):
+    """Bad analytic and feature names fail only once the pipeline runs; still the engineer's."""
+    yaml_text = spec_yaml("hpt_efficiency_loss")
+    wrong_analytic = yaml_text.replace("analytic: snapshot_performance", "analytic: nonesuch")
+    assert wrong_analytic != yaml_text
+    assert client.post("/api/run", json={"yaml": wrong_analytic}).status_code == 400
+
+    wrong_feature = yaml_text.replace("feature: degt_level", "feature: no_such_feature")
+    assert wrong_feature != yaml_text
+    assert client.post("/api/run", json={"yaml": wrong_feature}).status_code == 400
+    engine_body = {"yaml": wrong_feature, "seed": 7, "engine_id": "ESN-70001"}
+    assert client.post("/api/engine", json=engine_body).status_code == 400
+
+
 def test_unknown_engine_is_not_found(client):
     body = {"yaml": spec_yaml("fmv_stiction"), "seed": 7, "engine_id": "ESN-00000"}
     assert client.post("/api/engine", json=body).status_code == 404

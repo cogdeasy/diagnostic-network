@@ -6,6 +6,7 @@ the CLI does. Nothing about a diagnosis is decided here.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from ..spec import SpecError, load_specs
-from .service import Runner, spec_from_yaml, spec_summary
+from .service import Runner, UnknownEngineError, spec_from_yaml, spec_summary
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -42,6 +43,19 @@ def create_app(spec_dir: str | Path = "specs") -> FastAPI:
         except (SpecError, yaml.YAMLError, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    def _call(work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+        """A spec naming an analytic or feature that does not exist is also a 400.
+
+        Those names are only resolvable once the pipeline runs, so they surface as ``KeyError``
+        from the registry or the symptom stage rather than at parse time.
+        """
+        try:
+            return work()
+        except UnknownEngineError as exc:
+            raise HTTPException(status_code=404, detail=f"unknown engine {exc}") from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=400, detail=f"spec refers to unknown {exc}") from exc
+
     @app.get("/api/specs")
     def list_specs() -> list[dict[str, Any]]:
         return [
@@ -51,18 +65,18 @@ def create_app(spec_dir: str | Path = "specs") -> FastAPI:
 
     @app.post("/api/run")
     def run(request: RunRequest) -> dict[str, Any]:
-        return runner.run(_parse(request.yaml), request.seed)
+        spec = _parse(request.yaml)
+        return _call(lambda: runner.run(spec, request.seed))
 
     @app.post("/api/distributions")
     def distributions(request: RunRequest) -> dict[str, Any]:
-        return runner.distributions(_parse(request.yaml), request.seed)
+        spec = _parse(request.yaml)
+        return _call(lambda: runner.distributions(spec, request.seed))
 
     @app.post("/api/engine")
     def engine(request: EngineRequest) -> dict[str, Any]:
-        try:
-            return runner.engine_detail(_parse(request.yaml), request.seed, request.engine_id)
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail=f"unknown engine {exc}") from exc
+        spec = _parse(request.yaml)
+        return _call(lambda: runner.engine_detail(spec, request.seed, request.engine_id))
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 

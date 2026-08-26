@@ -28,6 +28,10 @@ from ..validation import validate
 MAX_POINTS = 400
 
 
+class UnknownEngineError(KeyError):
+    """The requested engine is not in the archive, as distinct from a mistake in the spec."""
+
+
 def _clean(value: Any) -> Any:
     """JSON-safe scalar: NaN and infinities become ``None``."""
     if isinstance(value, (np.generic,)):
@@ -229,7 +233,7 @@ class Runner:
         diagnoses = diagnose(evaluate_symptoms(strand.features, spec), spec)
         engine = diagnoses[diagnoses["engine_id"] == engine_id].sort_values("flight")
         if engine.empty:
-            raise KeyError(engine_id)
+            raise UnknownEngineError(engine_id)
 
         parameters = strand.data[strand.data["engine_id"] == engine_id]
         if spec.strand == "snapshot":
