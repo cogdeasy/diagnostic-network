@@ -113,6 +113,32 @@ def _vibration_orders(data: pd.DataFrame, network: DiagnosticNetwork) -> pd.Data
   detection rate, false alarm rate, and how much warning arrives before the fault becomes
   actionable.
 
+## The authoring console
+
+```bash
+pip install -e ".[web]"
+dnet serve            # http://127.0.0.1:8000
+```
+
+The console is the same pipeline with a screen attached, aimed at the part of the work the CLI
+cannot show: where a threshold sits relative to the data it is meant to separate.
+
+```
+  SPECIFICATION            THRESHOLDS VS DATA          the loop
+  symptom sliders   ->   healthy | faulted | sensor     edit -> run -> read the gate
+  editable YAML          histograms with the onset      -> edit again, with every
+                         and saturation drawn on        iteration recorded
+                                  |
+                         STAGE-BY-STAGE   one engine, parameters -> residuals -> features
+                                          -> symptoms -> diagnosis, with onset and alert marked
+                         FLEET OUTCOME    every engine against ground truth
+                         ITERATIONS       what changed, and what it did to the metrics
+```
+
+Every edit re-runs the real pipeline and re-scores the gate; nothing in the browser decides
+anything the CLI would not. `/api/run`, `/api/distributions` and `/api/engine` each do one thing,
+and an unfinished spec in the editor returns 400 rather than an error page.
+
 ## Migrating an incumbent analytic
 
 Most Diagnostic Network work is not greenfield: the analytic already exists, in a legacy system

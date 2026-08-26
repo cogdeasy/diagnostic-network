@@ -4,6 +4,7 @@
     dnet run --spec specs/hpt_efficiency_loss.yaml
     dnet validate --spec specs/fmv_stiction.yaml
     dnet report --out reports
+    dnet serve                                  browser console for authoring a spec against data
     dnet legacy-verify --legacy-spec specs/legacy/ehm_fleet_alerting.yaml \
         --fleet data/fleet.dat --flights data/flights.dat \
         --listing ehm.lis --run-date 960209
@@ -104,6 +105,16 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    """Serve the authoring console. Requires the optional ``web`` extra."""
+    import uvicorn
+
+    from .web import create_app
+
+    uvicorn.run(create_app(args.spec_dir), host=args.host, port=args.port)
+    return 0
+
+
 def cmd_legacy_verify(args: argparse.Namespace) -> int:
     """Score a migrated analytic against the incumbent system's own output on the same data."""
     spec = LegacySpec.load(args.legacy_spec)
@@ -156,6 +167,12 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(p_report)
     p_report.add_argument("--out", default="reports", help="output directory")
     p_report.set_defaults(func=cmd_report)
+
+    p_serve = sub.add_parser("serve", help="serve the browser authoring console")
+    p_serve.add_argument("--spec-dir", default=str(DEFAULT_SPEC_DIR))
+    p_serve.add_argument("--host", default="127.0.0.1")
+    p_serve.add_argument("--port", type=int, default=8000)
+    p_serve.set_defaults(func=cmd_serve)
 
     p_legacy = sub.add_parser(
         "legacy-verify",
