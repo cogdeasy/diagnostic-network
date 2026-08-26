@@ -255,8 +255,10 @@ class Runner:
                 else pd.DataFrame()
             )
         else:
-            first_flight = int(parameters["flight"].max())
-            parameters = parameters[parameters["flight"] == first_flight].head(600)
+            # The most recent recording is the one worth showing: it is where the fault, if any,
+            # is furthest developed.
+            latest_flight = int(parameters["flight"].max())
+            parameters = parameters[parameters["flight"] == latest_flight].head(600)
             residuals = pd.DataFrame()
 
         features = strand.features[strand.features["engine_id"] == engine_id]

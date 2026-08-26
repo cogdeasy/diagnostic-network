@@ -125,6 +125,16 @@ def test_model_residuals_are_centred_for_healthy_engines():
     assert set(labels["failure_mode"]) == {"none"}
 
 
+def test_residuals_do_not_require_a_snapshot_column():
+    """An extract that numbers no records within a flight is still a valid snapshot extract."""
+    snapshots, _ = generate_fleet(FleetConfig(n_engines=4, n_flights=40, seed=3))
+    model = PerformanceModel().fit(snapshots)
+    residuals = model.residuals(snapshots.drop(columns=["snapshot"]))
+    assert "snapshot" not in residuals.columns
+    expected = model.residuals(snapshots)["d_egt_c"].to_numpy()
+    assert residuals["d_egt_c"].to_numpy() == pytest.approx(expected)
+
+
 def test_missing_parameter_is_reported_by_the_pipeline():
     from dnet.pipeline import DiagnosticNetwork
 

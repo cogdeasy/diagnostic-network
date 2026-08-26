@@ -97,7 +97,10 @@ class PerformanceModel:
     def residuals(self, snapshots: pd.DataFrame) -> pd.DataFrame:
         """``measured - expected`` for every modelled parameter, prefixed with ``d_``."""
         predicted = self.predict(snapshots)
-        out = snapshots[["engine_id", "flight", "snapshot", "phase"]].copy()
+        # 'snapshot' identifies the record within a flight where an extract carries one; it is
+        # not a modelled parameter, so a real extract without it is still valid.
+        keys = [c for c in ("engine_id", "flight", "snapshot", "phase") if c in snapshots.columns]
+        out = snapshots[keys].copy()
         for parameter in MODELLED_PARAMETERS:
             out[f"d_{parameter}"] = (
                 snapshots[parameter].to_numpy() - predicted[parameter].to_numpy()
